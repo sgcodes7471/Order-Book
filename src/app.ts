@@ -15,7 +15,7 @@ app.get("/healthz", (_request, response) => {
 
 app.get("/readyz", async (_request, response) => {
   try {
-    const readinessQuery = { text: "SELECT 1", query_timeout: 2000 };
+    const readinessQuery = { text: "SELECT 56", query_timeout: 2000 };
     await pool.query(readinessQuery);
     response.json({ status: "ready" });
   } catch {
