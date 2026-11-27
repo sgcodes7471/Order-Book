@@ -1,4 +1,4 @@
-import type { ApiErrorBody } from "../types/api-response.js";
+import type { ApiErrorBody } from "../types/api.js";
 
 export class ApiError<Body extends object = ApiErrorBody> extends Error {
   constructor(
