@@ -1,6 +1,10 @@
 import cors from "cors";
 import express from "express";
+import type { Response } from "express";
 import { pool } from "./db/pool.js";
+import { ServiceUnavailableError } from "./http/api-error.js";
+import { asyncHandler } from "./http/async-handler.js";
+import type { ApiResponse } from "./types/api-response.js";
 
 export const app = express();
 
@@ -13,12 +17,13 @@ app.get("/healthz", (_request, response) => {
   response.json({ status: "ok" });
 });
 
-app.get("/readyz", async (_request, response) => {
-  try {
+type ReadinessResponse = ApiResponse<{ status: "ready" }, { status: "unavailable" }>;
+
+app.get("/readyz", asyncHandler(
+  async (_request, response: Response<ReadinessResponse>) => {
     const readinessQuery = { text: "SELECT 56", query_timeout: 2000 };
     await pool.query(readinessQuery);
     response.json({ status: "ready" });
-  } catch {
-    response.status(503).json({ status: "unavailable" });
-  }
-});
+  },
+  () => new ServiceUnavailableError(),
+));
