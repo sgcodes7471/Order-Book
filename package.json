@@ -1,0 +1,33 @@
+{
+  "name": "public-issue-order-book",
+  "version": "1.0.0",
+  "directories": {
+    "test": "tests"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sgcodes7471/Order-Book.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/sgcodes7471/Order-Book/issues"
+  },
+  "homepage": "https://github.com/sgcodes7471/Order-Book#readme",
+  "description": "",
+  "type": "module",
+  "private": true,
+  "dependencies": {
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}
