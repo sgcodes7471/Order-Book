@@ -155,6 +155,17 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
   assert.equal(closed.body.reason, "issue_closed");
   assert.equal((await withdraw(replacement.body.application_id)).status, 404);
 
+  const scrape = await fetch(base + "/metrics");
+  assert.equal(scrape.status, 200);
+  const samples = (await scrape.text()).split("\n");
+  for (const sample of [
+    `ncd_applications_accepted_total{issue="${withdrawIssue}",category="IV"} 2`,
+    `ncd_applications_declined_total{issue="${withdrawIssue}",reason="idempotent_replay"} 1`,
+    `ncd_withdrawals_total{issue="${withdrawIssue}"} 1`,
+    `ncd_units_available{issue="${withdrawIssue}",category="IV"} 0`,
+    `ncd_series_units_available{issue="${withdrawIssue}",series="S1"} 0`,
+  ]) assert.ok(samples.includes(sample), sample);
+
   for (const sql of [
     `SELECT 1 FROM issue_categories c WHERE accepted_units <> (SELECT coalesce(sum(l.units),0)
      FROM applications a JOIN application_lines l ON l.application_id=a.id WHERE a.issue_id=c.issue_id AND a.category=c.category AND a.withdrawn_at IS NULL)`,
