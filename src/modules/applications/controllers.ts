@@ -1,0 +1,28 @@
+import { z } from "zod";
+import { asyncHandler } from "../../http/async-handler.js";
+import { UnauthorizedError, ValidationError } from "../../http/api-error.js";
+import { parseInput } from "../../utils/inputParser.js";
+import { acceptApplication } from "./utils/apply.js";
+import { applicationInput } from "./utils/inputZodCheck.js";
+
+export const apply = asyncHandler(async (request, response) => {
+  const investor = response.locals.investor;
+  if (!investor) throw new UnauthorizedError();
+
+  const issueId = parseInput(z.guid(), request.params.id).toLowerCase();
+
+  const key = request.get("Idempotency-Key");
+
+  if (!key?.trim() || Buffer.byteLength(key) > 512) {
+    throw new ValidationError("A nonempty Idempotency-Key of at most 512 bytes is required");
+  }
+
+  const { lines } = parseInput(applicationInput, request.body);
+  const result = await acceptApplication(issueId, investor, key, lines);
+
+  if (result.replay) response.setHeader("Idempotent-Replay", "true");
+  
+  response.status(result.replay ? 200 : 201)
+          .type("json")
+          .send(result.body);
+});

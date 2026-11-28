@@ -2,15 +2,19 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { after, afterEach, before, it, mock } from "node:test";
+import express from "express";
 import { SignJWT } from "jose";
 
 process.env.ADMIN_API_KEY = "test-admin";
 process.env.JWT_SECRET = "test-signing-secret";
 process.env.DATABASE_URL = "postgresql://unused:unused@localhost/test";
-const { app } = await import("../../src/app.js");
+const { adminRoutes } = await import("../../src/modules/admin/routes.js");
+const { authenticateInvestor } = await import("../../src/middlewares/investorMiddleware.js");
+const app = express();
+app.use(adminRoutes);
 const { pool } = await import("../../src/db/pool.js");
 const paths = ["/issues/test/applications", "/applications/test/withdraw"];
-app.post(paths, (_request, response) => {
+app.post(paths, authenticateInvestor, (_request, response) => {
   const investor = response.locals.investor;
   response.json({ code: investor?.client_code, category: investor?.category });
 });

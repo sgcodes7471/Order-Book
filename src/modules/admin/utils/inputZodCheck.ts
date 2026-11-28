@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { ValidationError } from "../../../http/api-error.js";
 
 const text = z.string().trim().min(1).refine(value => !value.includes("\0"));
 const category = z.enum(["I", "II", "III", "IV"]);
@@ -35,12 +34,3 @@ export const issueInput = z.object({
   categories: z.array(issueCategory).min(1).refine(uniqueCodes),
   series: z.array(series).min(1).refine(uniqueCodes),
 });
-
-export function parseInput<T>(schema: z.ZodType<T>, input: unknown): T {
-  const result = schema.safeParse(input);
-  if (!result.success) {
-    const field = result.error.issues[0]?.path.join(".") || "body";
-    throw new ValidationError(`Invalid ${field}`);
-  }
-  return result.data;
-}

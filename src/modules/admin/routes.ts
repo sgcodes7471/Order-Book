@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { adminMiddleware } from "../../middlewares/adminMiddleware.js";
 import { closeIssueById, createClient, issueToken, openIssue } from "./controllers.js";
-import { handleBodyError } from "./utils/handleBodyError.js";
+import { handleBodyError } from "../../utils/handleBodyError.js";
 
 export const adminRoutes = Router();
 

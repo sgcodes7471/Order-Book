@@ -6,6 +6,7 @@ import { ServiceUnavailableError } from "./http/api-error.js";
 import { asyncHandler } from "./http/async-handler.js";
 import type { ApiResponse } from "./types/api.js";
 
+import { applicationRoutes } from "./modules/applications/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 
 export const app = express();
@@ -15,6 +16,7 @@ app.use(cors());
 
 
 app.use(adminRoutes);
+app.use(applicationRoutes);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 

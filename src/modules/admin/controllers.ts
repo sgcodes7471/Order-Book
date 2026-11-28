@@ -4,7 +4,8 @@ import { asyncHandler } from "../../http/async-handler.js";
 import { config } from "../../config.js";
 import { pool } from "../../db/pool.js";
 import { ConflictError, NotFoundError } from "../../http/api-error.js";
-import { clientInput, issueInput, parseInput, tokenInput } from "./utils/inputZodCheck.js";
+import { clientInput, issueInput, tokenInput } from "./utils/inputZodCheck.js";
+import { parseInput } from "../../utils/inputParser.js";
 import { closeIssue, createIssue } from "./utils/issues.js";
 
 const signingKey = new TextEncoder().encode(config.jwtSecret);
