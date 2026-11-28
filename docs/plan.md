@@ -18,13 +18,13 @@
 
 - [DONE] **Protect all four routes.** Validate configuration at startup. Require `X-Admin-Key` and return `401` for invalid or missing credentials. Include request IDs in responses and logs. Keep full PANs, tokens, and keys out of logs.
   - Read `ADMIN_API_KEY` and `JWT_SECRET` from the environment. Test missing and incorrect admin keys on all four routes, including token issuance.
-- [ ] **Create clients with `POST /clients`.** Validate client code, PAN, and category. Reject duplicate client codes, allow shared PANs, and mask any PAN in the response.
+- [DONE] **Create clients with `POST /clients`.** Validate client code, PAN, and category. Reject duplicate client codes, allow shared PANs, and mask any PAN in the response.
   - Accept categories I–IV. Return `201` on creation and `409` if the client code already exists. Verify that a duplicate request cannot overwrite the original PAN or category.
-- [ ] **Issue tokens with `POST /auth/token`.** Verify that the client exists and sign a bearer token with the client code as its subject. Return `404` for unknown clients.
+- [DONE] **Issue tokens with `POST /auth/token`.** Verify that the client exists and sign a bearer token with the client code as its subject. Return `404` for unknown clients.
   - Accept a client code and return a signed token with that code in `sub`. Keep PAN out of the payload and document the token field and expiry for the burst script.
-- [ ] **Open issues with `POST /issues`.** Validate integer paise, minimum units, category quotas, retail PAN limit, and series caps. Reject duplicate category or series codes. Create the issue, categories, and series atomically and return the open issue with full availability.
+- [DONE] **Open issues with `POST /issues`.** Validate integer paise, minimum units, category quotas, retail PAN limit, and series caps. Reject duplicate category or series codes. Create the issue, categories, and series atomically and return the open issue with full availability.
   - Validate the code, tenor, coupon in basis points, payment frequency, and cap for each series. Treat category quotas and series caps independently. Verify that the response includes the issue ID and that each opening balance equals its configured quota or cap.
-- [ ] **Close issues with `POST /issues/{id}/close`.** Lock the issue row, record closure, and respond after commit. Preserve the original timestamp on retries. Future apply and withdraw operations must acquire the same lock before checking status.
+- [DONE] **Close issues with `POST /issues/{id}/close`.** Lock the issue row, record closure, and respond after commit. Preserve the original timestamp on retries. Future apply and withdraw operations must acquire the same lock before checking status.
   - Return `404` for an unknown issue. Verify that a repeated close returns the existing closed state. Phase 2 will exercise apply and withdraw requests racing against this endpoint.
 - [ ] **Verify and document.** Test authentication on every route, shared PANs, token subjects, rollback on failed issue creation, and repeated closure. Exercise setup with 25,000 clients and tokens. Document configuration and example requests in the README.
 
