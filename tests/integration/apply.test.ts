@@ -104,13 +104,35 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
   assert.equal(full.body.reason, "series_exhausted");
   assert.equal(full.body.series, "S1");
 
+  const withdrawIssue = await issue(30, 10, 3000000);
+  const first = await apply(withdrawIssue, "withdraw-me");
+  assert.equal(first.status, 201);
+  const withdraw = (applicationId: string, account = 0) =>
+    post("/applications/" + applicationId + "/withdraw", {}, { Authorization: "Bearer " + tokens[account] });
+  const foreign = await withdraw(first.body.application_id, 1);
+  const missing = await withdraw(randomUUID());
+  assert.equal(foreign.status, 404);
+  assert.equal(missing.status, 404);
+  assert.deepEqual(foreign.body, missing.body);
+  const attempts = await Promise.all(Array.from({ length: 10 }, () => withdraw(first.body.application_id)));
+  assert.equal(attempts.filter(r => r.status === 200 && r.body.status === "withdrawn").length, 1);
+  assert.equal(attempts.filter(r => r.status === 409 && r.body.reason === "already_withdrawn").length, 9);
+  assert.deepEqual((await apply(withdrawIssue, "withdraw-me")).body, first.body);
+  const replacement = await apply(withdrawIssue, "reuse-capacity", lines, 1);
+  assert.equal(replacement.status, 201);
+  assert.equal((await post("/issues/" + withdrawIssue + "/close", {}, auth)).status, 200);
+  const closed = await withdraw(replacement.body.application_id, 1);
+  assert.equal(closed.status, 409);
+  assert.equal(closed.body.reason, "issue_closed");
+  assert.equal((await withdraw(replacement.body.application_id)).status, 404);
+
   for (const sql of [
     `SELECT 1 FROM issue_categories c WHERE accepted_units <> (SELECT coalesce(sum(l.units),0)
-     FROM applications a JOIN application_lines l ON l.application_id=a.id WHERE a.issue_id=c.issue_id AND a.category=c.category)`,
+     FROM applications a JOIN application_lines l ON l.application_id=a.id WHERE a.issue_id=c.issue_id AND a.category=c.category AND a.withdrawn_at IS NULL)`,
     `SELECT 1 FROM issue_series s WHERE accepted_units <> (SELECT coalesce(sum(units),0)
-     FROM application_lines l WHERE l.issue_id=s.issue_id AND l.series_code=s.code)`,
+     FROM application_lines l JOIN applications a ON a.id=l.application_id WHERE a.withdrawn_at IS NULL AND l.issue_id=s.issue_id AND l.series_code=s.code)`,
     `SELECT 1 FROM applications a WHERE (SELECT count(*) FROM application_lines l WHERE l.application_id=a.id) <> 3`,
     `SELECT 1 FROM pan_balances p WHERE open_amount_paise <> (SELECT coalesce(sum((a.acceptance_response->>'amount_paise')::numeric),0)
-     FROM applications a WHERE a.issue_id=p.issue_id AND a.pan=p.pan AND a.category=p.category)`,
+     FROM applications a WHERE a.issue_id=p.issue_id AND a.pan=p.pan AND a.category=p.category AND a.withdrawn_at IS NULL)`,
   ]) assert.equal((await admin.query(sql)).rowCount, 0);
 });
