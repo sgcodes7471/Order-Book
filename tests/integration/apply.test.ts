@@ -22,9 +22,14 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
   });
   await admin.query("SET search_path TO " + schema);
   await admin.query(await readFile("migrations/001_initial_schema.sql", "utf8"));
-  await admin.query(await readFile("migrations/002_application_outcome_counts.sql", "utf8"));
+  // Simulate a pre-migration-runner installation with only the original schema.
   const { pool } = await import("../../src/db/pool.js");
   pool.options.options = "-c search_path=" + schema;
+  const { applyMigrations } = await import("../../src/migrate.js");
+  const { withTransaction } = await import("../../src/db/transaction.js");
+  await withTransaction(client => applyMigrations(client));
+  await withTransaction(client => applyMigrations(client));
+  assert.equal((await admin.query("SELECT * FROM schema_migrations")).rowCount, 2);
   const { app } = await import("../../src/app.js");
   const server = app.listen(0, "127.0.0.1");
   await once(server, "listening");
@@ -33,6 +38,7 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
     await pool.end();
   });
   const base = "http://127.0.0.1:" + (server.address() as AddressInfo).port;
+  assert.equal((await fetch(base + "/readyz")).status, 200);
   async function post(path: string, body: object, headers: Record<string, string>) {
     const response = await fetch(base + path, { method: "POST",
       headers: { "Content-Type": "application/json", ...headers }, body: JSON.stringify(body) });
@@ -188,4 +194,7 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
     `SELECT 1 FROM pan_balances p WHERE open_amount_paise <> (SELECT coalesce(sum((a.acceptance_response->>'amount_paise')::numeric),0)
      FROM applications a WHERE a.issue_id=p.issue_id AND a.pan=p.pan AND a.category=p.category AND a.withdrawn_at IS NULL)`,
   ]) assert.equal((await admin.query(sql)).rowCount, 0);
+  await promisify(execFile)(process.execPath, ["dist/scripts/burst.js", base], {
+    env: { ...process.env, ADMIN_API_KEY: config.adminApiKey, BURST_ATTEMPTS: "100", BURST_CLIENTS: "120" },
+  });
 });

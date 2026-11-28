@@ -1,5 +1,3 @@
-BEGIN;
-
 CREATE DOMAIN ncd_category AS text
     CHECK (VALUE IN ('I', 'II', 'III', 'IV'));
 
@@ -89,5 +87,3 @@ CREATE TABLE application_lines (
     FOREIGN KEY (issue_id, application_id) REFERENCES applications (issue_id, id),
     FOREIGN KEY (issue_id, series_code) REFERENCES issue_series (issue_id, code)
 );
-
-COMMIT;

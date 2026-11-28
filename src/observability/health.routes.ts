@@ -15,8 +15,9 @@ type ReadinessResponse = ApiResponse<{ status: "ready" }, { status: "unavailable
 
 healthRoutes.get("/readyz", asyncHandler(
   async (_request, response: Response<ReadinessResponse>) => {
-    const readinessQuery = { text: "SELECT 1", query_timeout: 2000 };
-    await pool.query(readinessQuery);
+    const readinessQuery = { text: "SELECT 1 FROM schema_migrations WHERE filename = $1", values: ["002_application_outcome_counts.sql"], query_timeout: 2000 };
+    const result = await pool.query(readinessQuery);
+    if (!result.rowCount) throw new ServiceUnavailableError();
     response.json({ status: "ready" });
   },
   () => new ServiceUnavailableError(),

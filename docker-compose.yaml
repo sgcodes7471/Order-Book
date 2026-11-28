@@ -1,5 +1,16 @@
+x-app: &app
+  build: .
+  image: public-issue-order-book:local
+  environment: &app-env
+    PORT: "3000"
+    DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://${POSTGRES_USER:-order_book_user}:${POSTGRES_PASSWORD:-order_book_user_password}@db:5432/${POSTGRES_DB:-order_book}}
+    ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key}
+    JWT_SECRET: ${JWT_SECRET:-local-development-signing-secret}
+    DB_POOL_MAX: ${DB_POOL_MAX:-10}
+
 services:
   db:
+    restart: unless-stopped
     image: postgres:16-bookworm
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-order_book}
@@ -7,27 +18,30 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-order_book_user_password}
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./migrations:/docker-entrypoint-initdb.d:ro
     healthcheck:
-      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc 'SELECT 1 FROM application_lines LIMIT 0'"]
+      test: ["CMD-SHELL", 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
       interval: 5s
       timeout: 3s
       retries: 20
 
-  api:
-    build: .
-    environment:
-      PORT: "3000"
-      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://${POSTGRES_USER:-order_book_user}:${POSTGRES_PASSWORD:-order_book_user_password}@db:5432/${POSTGRES_DB:-order_book}}
-      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key}
-      JWT_SECRET: ${JWT_SECRET:-local-development-signing-secret}
-      DB_POOL_MAX: ${DB_POOL_MAX:-10}
-      LOKI_URL: http://loki:3100
-    ports:
-      - "${PORT:-3000}:3000"
+  migrate:
+    <<: *app
+    command: ["node", "dist/src/migrate.js"]
     depends_on:
       db:
         condition: service_healthy
+
+  api:
+    restart: unless-stopped
+    <<: *app
+    environment:
+      <<: *app-env
+      LOKI_URL: http://loki:3100
+    ports:
+      - "127.0.0.1:${PORT:-3000}:3000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
       loki:
         condition: service_started
     healthcheck:
@@ -37,6 +51,7 @@ services:
       retries: 6
 
   prometheus:
+    restart: unless-stopped
     image: prom/prometheus:v3.5.0
     ports:
       - "127.0.0.1:9090:9090"
@@ -45,6 +60,7 @@ services:
       - prometheus_data:/prometheus
 
   loki:
+    restart: unless-stopped
     image: grafana/loki:3.5.8
     command: ["-config.file=/etc/loki/order-book.yaml"]
     ports:

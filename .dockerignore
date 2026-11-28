@@ -5,3 +5,10 @@
 !tsconfig.json
 !src/
 !src/**
+
+!tests/
+!tests/**
+!scripts/
+!scripts/**
+!migrations/
+!migrations/**
