@@ -1,3 +1,5 @@
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
@@ -20,6 +22,7 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
   });
   await admin.query("SET search_path TO " + schema);
   await admin.query(await readFile("migrations/001_initial_schema.sql", "utf8"));
+  await admin.query(await readFile("migrations/002_application_outcome_counts.sql", "utf8"));
   const { pool } = await import("../../src/db/pool.js");
   pool.options.options = "-c search_path=" + schema;
   const { app } = await import("../../src/app.js");
@@ -165,6 +168,16 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
     `ncd_units_available{issue="${withdrawIssue}",category="IV"} 0`,
     `ncd_series_units_available{issue="${withdrawIssue}",series="S1"} 0`,
   ]) assert.ok(samples.includes(sample), sample);
+
+  // A new process has no counters from the API that served these requests.
+  const fresh = await promisify(execFile)(process.execPath, ["--input-type=module", "-e", `
+    import { scrapeMetrics } from "./dist/src/observability/metrics.js";
+    import { pool } from "./dist/src/db/pool.js";
+    pool.options.options = "-c search_path=" + process.env.TEST_SCHEMA;
+    try { process.stdout.write((await scrapeMetrics()).body); } finally { await pool.end(); }
+  `], { env: { ...process.env, TEST_SCHEMA: schema } });
+  const business = (lines: string[]) => lines.filter(line => line.startsWith("ncd_")).sort();
+  assert.deepEqual(business(fresh.stdout.split("\n")), business(samples));
 
   for (const sql of [
     `SELECT 1 FROM issue_categories c WHERE accepted_units <> (SELECT coalesce(sum(l.units),0)

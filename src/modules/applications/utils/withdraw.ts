@@ -38,6 +38,6 @@ export function withdrawApplication(applicationId: string, clientCode: string) {
       );
       if (balance.rowCount !== 1) throw new Error("Missing PAN balance");
     }
-    return { issueId: issue.id, application_id: applicationId, status: "withdrawn", withdrawn_at: application.withdrawn_at };
+    return { application_id: applicationId, status: "withdrawn", withdrawn_at: application.withdrawn_at };
   });
 }
