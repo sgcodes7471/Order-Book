@@ -1,0 +1,59 @@
+services:
+  db:
+    image: postgres:16-bookworm
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-order_book}
+      POSTGRES_USER: ${POSTGRES_USER:-order_book_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-order_book_user_password}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "PGPASSWORD=\"$$POSTGRES_PASSWORD\" psql -h 127.0.0.1 -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\" -Atqc 'SELECT 1 FROM application_lines LIMIT 0'"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  api:
+    build: .
+    environment:
+      PORT: "3000"
+      DATABASE_URL: ${COMPOSE_DATABASE_URL:-postgresql://${POSTGRES_USER:-order_book_user}:${POSTGRES_PASSWORD:-order_book_user_password}@db:5432/${POSTGRES_DB:-order_book}}
+      ADMIN_API_KEY: ${ADMIN_API_KEY:-local-admin-key}
+      JWT_SECRET: ${JWT_SECRET:-local-development-signing-secret}
+      DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      LOKI_URL: http://loki:3100
+    ports:
+      - "${PORT:-3000}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      loki:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./deploy/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+
+  loki:
+    image: grafana/loki:3.5.8
+    command: ["-config.file=/etc/loki/order-book.yaml"]
+    ports:
+      - "127.0.0.1:3100:3100"
+    volumes:
+      - ./deploy/loki.yaml:/etc/loki/order-book.yaml:ro
+      - loki_data:/loki
+
+volumes:
+  postgres_data:
+  prometheus_data:
+  loki_data:
