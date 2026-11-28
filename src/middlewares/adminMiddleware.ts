@@ -21,4 +21,4 @@ const authenticate = asyncHandler((request, response, next) => {
   next();
 });
 
-export const adminMiddleware = [authenticate];
+export const adminMiddleware = [authenticate, express.json() , express.urlencoded( { extended : false } )];

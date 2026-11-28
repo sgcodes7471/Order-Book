@@ -12,6 +12,9 @@ export const app = express();
 
 app.disable("x-powered-by");
 app.use(cors());
+
+
+app.use(adminRoutes);
 app.use(express.json());
 app.use(express.urlencoded({ extended: false }));
 
@@ -29,5 +32,3 @@ app.get("/readyz", asyncHandler(
   },
   () => new ServiceUnavailableError(),
 ));
-
-app.use(adminRoutes);

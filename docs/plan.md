@@ -33,7 +33,7 @@
 # Phase 2 plan - Core Engine
 
 
-- [ ] **Authenticate and validate applications.** For `POST /issues/{id}/applications`, require a valid bearer token and an `Idempotency-Key`. Resolve the client from the token subject and ignore identity fields in the body. Reject missing or invalid tokens with `401`. Require nonempty lines, distinct series codes, positive integer units, known issue series, and at least the issue minimum across all lines. Return `422` for invalid lines. Calculate amounts in integer paise with exact arithmetic.
+- [DONE] **Authenticate and validate applications.** For `POST /issues/{id}/applications`, require a valid bearer token and an `Idempotency-Key`. Resolve the client from the token subject and ignore identity fields in the body. Reject missing or invalid tokens with `401`. Require nonempty lines, distinct series codes, positive integer units, known issue series, and at least the issue minimum across all lines. Return `422` for invalid lines. Calculate amounts in integer paise with exact arithmetic.
 
 - [ ] **Serialize changes to an issue.** Use a single checked-out PostgreSQL connection for each transaction at `READ COMMITTED`. Apply, withdraw, and close must lock the issue row with `SELECT ... FOR UPDATE` before checking its status or balances. Hold the lock through commit. Use the same order for balance updates on every path: category, series sorted by code, then PAN balance.
 
