@@ -4,7 +4,9 @@ import type { Response } from "express";
 import { pool } from "./db/pool.js";
 import { ServiceUnavailableError } from "./http/api-error.js";
 import { asyncHandler } from "./http/async-handler.js";
-import type { ApiResponse } from "./types/api-response.js";
+import type { ApiResponse } from "./types/api.js";
+
+import { adminRoutes } from "./modules/admin/routes.js";
 
 export const app = express();
 
@@ -27,3 +29,5 @@ app.get("/readyz", asyncHandler(
   },
   () => new ServiceUnavailableError(),
 ));
+
+app.use(adminRoutes);

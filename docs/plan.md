@@ -9,14 +9,14 @@
   - `pan_balances` links to an issue category and tracks the open amount per PAN. Its key `(issue_id, category, pan)` gives accounts sharing a PAN one balance against which to check the retail limit.
   - `applications` gives each accepted request an ID and links it to the matching client identity and issue category. It records withdrawals and the original acceptance response. A unique key per client and idempotency key prevents duplicate applications on retry.
   - `application_lines` links an application to each requested series in the same issue and records its units. The key `(application_id, series_code)` allows several series per application and prevents duplicate lines for a series.
-- [ ] **Verify the design.** Apply the migration to a fresh database. Confirm that two clients can share a PAN, a duplicate series line is rejected, and a line cannot reference another issue’s series. During acceptance and withdrawal, update the lines’ associated quota, series, and PAN balances in the same transaction as the application change.
+- [DONE] **Verify the design.** Apply the migration to a fresh database. Confirm that two clients can share a PAN, a duplicate series line is rejected, and a line cannot reference another issue’s series. During acceptance and withdrawal, update the lines’ associated quota, series, and PAN balances in the same transaction as the application change.
 
 
 
 
 # Phase 1 plan — Admin API 
 
-- [ ] **Protect all four routes.** Validate configuration at startup. Require `X-Admin-Key` and return `401` for invalid or missing credentials. Include request IDs in responses and logs. Keep full PANs, tokens, and keys out of logs.
+- [DONE] **Protect all four routes.** Validate configuration at startup. Require `X-Admin-Key` and return `401` for invalid or missing credentials. Include request IDs in responses and logs. Keep full PANs, tokens, and keys out of logs.
   - Read `ADMIN_API_KEY` and `JWT_SECRET` from the environment. Test missing and incorrect admin keys on all four routes, including token issuance.
 - [ ] **Create clients with `POST /clients`.** Validate client code, PAN, and category. Reject duplicate client codes, allow shared PANs, and mask any PAN in the response.
   - Accept categories I–IV. Return `201` on creation and `409` if the client code already exists. Verify that a duplicate request cannot overwrite the original PAN or category.
