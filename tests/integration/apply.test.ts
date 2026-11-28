@@ -55,6 +55,30 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
       { Authorization: "Bearer " + tokens[account], "Idempotency-Key": key });
   }
   const id = await issue(180, 60, 100000000);
+  async function readState(issueId: string) {
+    const response = await fetch(base + "/issues/" + issueId);
+    assert.equal(response.status, 200);
+    const state = await response.json();
+    assert.equal(state.id, issueId);
+    let categoryTotal = 0;
+    let seriesTotal = 0;
+    for (const category of state.categories) {
+      assert.equal(category.accepted_units + category.available_units, category.quota_units);
+      categoryTotal += category.accepted_units;
+    }
+    for (const series of state.series) {
+      assert.equal(series.accepted_units + series.available_units, series.cap_units);
+      seriesTotal += series.accepted_units;
+    }
+    assert.equal(categoryTotal, seriesTotal);
+    return state;
+  }
+  assert.equal((await fetch(base + "/issues/" + randomUUID())).status, 404);
+  assert.equal((await fetch(base + "/issues/invalid")).status, 422);
+  const initial = await readState(id);
+  assert.equal(initial.status, "open");
+  assert.deepEqual(initial.categories, [{ code: "IV", quota_units: 180, accepted_units: 0, available_units: 180 }]);
+  assert.deepEqual(initial.series.map((item: { code: string }) => item.code), ["S1", "S2", "S3"]);
   const path = "/issues/" + id + "/applications";
   assert.equal((await post(path, { lines }, {})).status, 401);
   assert.equal((await post(path, { lines }, { Authorization: "Bearer " + tokens[0] })).status, 422);
@@ -78,8 +102,10 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
   }
   assert.equal((await apply(id, "original", [lines[0]])).body.reason, "idempotency_conflict");
 
-  const burst = await Promise.all(Array.from({ length: 40 }, (_, i) =>
+  const pendingBurst = Promise.all(Array.from({ length: 40 }, (_, i) =>
     apply(id, "key-" + i, i % 2 ? lines : [...lines].reverse(), i % 2)));
+  for (let poll = 0; poll < 8; poll++) await readState(id);
+  const burst = await pendingBurst;
   assert.deepEqual(burst.filter(r => r.status === 201).map(r => r.body.sequence_no).sort((a,b) => a-b), [2,3,4,5,6]);
   for (const r of burst.filter(r => r.status !== 201)) {
     assert.equal(r.status, 409);
@@ -114,13 +140,16 @@ test("application acceptance, replay, rollback and concurrent allocation on Post
   assert.equal(foreign.status, 404);
   assert.equal(missing.status, 404);
   assert.deepEqual(foreign.body, missing.body);
+  assert.equal((await readState(withdrawIssue)).categories[0].accepted_units, 30);
   const attempts = await Promise.all(Array.from({ length: 10 }, () => withdraw(first.body.application_id)));
   assert.equal(attempts.filter(r => r.status === 200 && r.body.status === "withdrawn").length, 1);
   assert.equal(attempts.filter(r => r.status === 409 && r.body.reason === "already_withdrawn").length, 9);
   assert.deepEqual((await apply(withdrawIssue, "withdraw-me")).body, first.body);
+  assert.equal((await readState(withdrawIssue)).categories[0].available_units, 30);
   const replacement = await apply(withdrawIssue, "reuse-capacity", lines, 1);
   assert.equal(replacement.status, 201);
   assert.equal((await post("/issues/" + withdrawIssue + "/close", {}, auth)).status, 200);
+  assert.equal((await readState(withdrawIssue)).status, "closed");
   const closed = await withdraw(replacement.body.application_id, 1);
   assert.equal(closed.status, 409);
   assert.equal(closed.body.reason, "issue_closed");

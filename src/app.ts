@@ -7,6 +7,7 @@ import { asyncHandler } from "./http/async-handler.js";
 import type { ApiResponse } from "./types/api.js";
 
 import { applicationRoutes } from "./modules/applications/routes.js";
+import { issueRoutes } from "./modules/issues/routes.js";
 import { adminRoutes } from "./modules/admin/routes.js";
 
 export const app = express();
@@ -15,6 +16,7 @@ app.disable("x-powered-by");
 app.use(cors());
 
 
+app.use(issueRoutes);
 app.use(adminRoutes);
 app.use(applicationRoutes);
 app.use(express.json());
